@@ -37,17 +37,31 @@ h1 {
     box-shadow: 0 3px 12px #00000010;
 }
 
-video {
+.camera-box {
+    position: relative;
     width: 100%;
-    min-height: 250px;
-    border-radius: 12px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
     background: #222;
-    object-fit: cover;
+    border-radius: 12px;
+}
+
+video,
+#overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
     transform: scaleX(-1);
 }
 
+#overlay {
+    pointer-events: none;
+}
+
 .status {
-    padding: 20px;
+    padding: 18px;
     text-align: center;
     border-radius: 10px;
     background: #dff5e5;
@@ -97,9 +111,22 @@ button:disabled {
     color: white;
 }
 
-p {
-    line-height: 1.5;
+.info {
+    line-height: 1.7;
     overflow-wrap: anywhere;
+}
+
+.label {
+    font-weight: bold;
+}
+
+#connection {
+    color: #2676d9;
+}
+
+#angle {
+    font-size: 18px;
+    font-weight: bold;
 }
 </style>
 </head>
@@ -114,14 +141,18 @@ p {
 
         <h2>실시간 카메라</h2>
 
-        <video
-            id="video"
-            autoplay
-            playsinline
-            muted>
-        </video>
+        <div class="camera-box">
 
-        <canvas id="canvas" hidden></canvas>
+            <video
+                id="video"
+                autoplay
+                playsinline
+                muted>
+            </video>
+
+            <canvas id="overlay"></canvas>
+
+        </div>
 
         <button class="start" id="startButton">
             감지 시작
@@ -133,6 +164,7 @@ p {
 
     </div>
 
+
     <div class="card">
 
         <h2>감지 상태</h2>
@@ -141,9 +173,25 @@ p {
             감지 대기 중
         </div>
 
-        <p id="distance">좌표 차이: --</p>
+        <div class="info">
 
-        <p id="connection">서버 연결: 확인 전</p>
+            <p id="angle">
+                몸통 기울기: --
+            </p>
+
+            <p id="coordinates">
+                MediaPipe: 대기 중
+            </p>
+
+            <p id="connection">
+                서버 연결: 확인 전
+            </p>
+
+            <p id="arduino">
+                Arduino: 확인 전
+            </p>
+
+        </div>
 
         <button class="reset" id="resetButton" disabled>
             경보 해제
@@ -153,87 +201,277 @@ p {
 
 </div>
 
+
 <script>
 
-// 노트북 Flask 서버 주소
+// =====================================
+// 서버 주소
+// =====================================
+
 const SERVER_URL = "http://10.88.48.156:5000";
 
+
+// =====================================
 // HTML 요소
+// =====================================
+
 const video = document.getElementById("video");
-const canvas = document.getElementById("canvas");
-const context = canvas.getContext("2d");
+
+const overlay = document.getElementById("overlay");
+const ctx = overlay.getContext("2d");
 
 const statusBox = document.getElementById("status");
-const connectionBox = document.getElementById("connection");
 
-const startButton = document.getElementById("startButton");
-const stopButton = document.getElementById("stopButton");
-const resetButton = document.getElementById("resetButton");
+const connectionBox =
+    document.getElementById("connection");
 
+const arduinoBox =
+    document.getElementById("arduino");
+
+const angleBox =
+    document.getElementById("angle");
+
+const coordinatesBox =
+    document.getElementById("coordinates");
+
+const startButton =
+    document.getElementById("startButton");
+
+const stopButton =
+    document.getElementById("stopButton");
+
+const resetButton =
+    document.getElementById("resetButton");
+
+
+// 영상 전송용 별도 캔버스
+const captureCanvas = document.createElement("canvas");
+
+const captureCtx = captureCanvas.getContext("2d");
+
+
+// =====================================
 // 변수
+// =====================================
+
 let cameraStream = null;
+
 let sending = false;
+
 let timer = null;
+
 let busy = false;
 
 
+// =====================================
+// MediaPipe 연결선
+// =====================================
+
+const connections = [
+
+    [11, 12],
+
+    [11, 13],
+    [13, 15],
+    [15, 17],
+    [15, 19],
+    [15, 21],
+    [17, 19],
+
+    [12, 14],
+    [14, 16],
+    [16, 18],
+    [16, 20],
+    [16, 22],
+    [18, 20],
+
+    [11, 23],
+    [12, 24],
+
+    [23, 24],
+
+    [23, 25],
+    [25, 27],
+    [27, 29],
+    [29, 31],
+    [27, 31],
+
+    [24, 26],
+    [26, 28],
+    [28, 30],
+    [30, 32],
+    [28, 32]
+
+];
+
+
+// =====================================
 // 상태 표시
+// =====================================
+
 function showStatus(message, type = "normal") {
 
     statusBox.textContent = message;
 
     statusBox.className =
-        type === "alarm" ? "status alarm" :
-        type === "error" ? "status error" :
-        "status";
+        type === "alarm"
+        ? "status alarm"
+        : type === "error"
+        ? "status error"
+        : "status";
 
 }
 
 
-// 전면 카메라 시작
+// =====================================
+// MediaPipe 좌표 그리기
+// =====================================
+
+function drawLandmarks(landmarks) {
+
+    if (!video.videoWidth || !video.videoHeight) {
+        return;
+    }
+
+    overlay.width = video.videoWidth;
+    overlay.height = video.videoHeight;
+
+    ctx.clearRect(
+        0,
+        0,
+        overlay.width,
+        overlay.height
+    );
+
+    if (!landmarks || landmarks.length < 33) {
+
+        coordinatesBox.textContent =
+            "MediaPipe: 사람 인식 중...";
+
+        return;
+
+    }
+
+    // 관절 연결선 그리기
+    ctx.lineWidth = 4;
+
+    ctx.strokeStyle = "#00ff88";
+
+    connections.forEach(([start, end]) => {
+
+        const a = landmarks[start];
+        const b = landmarks[end];
+
+        if (
+            a.visibility < 0.5 ||
+            b.visibility < 0.5
+        ) {
+            return;
+        }
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            a.x * overlay.width,
+            a.y * overlay.height
+        );
+
+        ctx.lineTo(
+            b.x * overlay.width,
+            b.y * overlay.height
+        );
+
+        ctx.stroke();
+
+    });
+
+
+    // 관절 점 그리기
+    landmarks.forEach((point) => {
+
+        if (point.visibility < 0.5) {
+            return;
+        }
+
+        const x = point.x * overlay.width;
+        const y = point.y * overlay.height;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            5,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle = "#ff3333";
+
+        ctx.fill();
+
+    });
+
+
+    coordinatesBox.textContent =
+        "MediaPipe: 관절 33개 좌표 수신 중";
+
+}
+
+
+// =====================================
+// 전면 카메라 실행
+// =====================================
+
 async function startCamera() {
 
     try {
 
-        if (!navigator.mediaDevices ||
-            !navigator.mediaDevices.getUserMedia) {
+        if (
+            !navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia
+        ) {
 
             throw new Error(
-                "카메라를 사용할 수 없습니다. HTTPS 접속을 확인해 주세요."
+                "HTTPS 카메라 권한을 확인해 주세요."
             );
 
         }
 
         showStatus("전면 카메라 연결 중...");
 
-        // 반드시 전면 카메라 사용
-        cameraStream = await navigator.mediaDevices.getUserMedia({
+        cameraStream =
+            await navigator.mediaDevices.getUserMedia({
 
-            video: {
-                facingMode: {
-                    exact: "user"
+                video: {
+
+                    facingMode: {
+                        exact: "user"
+                    },
+
+                    width: {
+                        ideal: 640
+                    },
+
+                    height: {
+                        ideal: 480
+                    }
+
                 },
-                width: {
-                    ideal: 640
-                },
-                height: {
-                    ideal: 480
-                }
-            },
 
-            audio: false
+                audio: false
 
-        });
+            });
+
 
         video.srcObject = cameraStream;
 
-        // 영상 준비 대기
         await new Promise((resolve, reject) => {
 
             video.onloadedmetadata = resolve;
 
             video.onerror = () => {
-                reject(new Error("카메라 영상 불러오기 실패"));
+                reject(new Error("카메라 영상 오류"));
             };
 
         });
@@ -249,11 +487,12 @@ async function startCamera() {
         sending = true;
 
         startButton.disabled = true;
+
         stopButton.disabled = false;
 
-        showStatus("전면 카메라 실행 성공");
+        showStatus("카메라 연결 성공");
 
-        // 0.5초마다 영상 전송
+        // 서버로 영상 전송
         timer = setInterval(sendFrame, 500);
 
     } catch (error) {
@@ -277,10 +516,17 @@ async function startCamera() {
 }
 
 
+// =====================================
 // 영상 전송
+// =====================================
+
 async function sendFrame() {
 
-    if (!sending || busy || video.readyState < 2) {
+    if (
+        !sending ||
+        busy ||
+        video.readyState < 2
+    ) {
         return;
     }
 
@@ -288,20 +534,21 @@ async function sendFrame() {
 
     try {
 
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        captureCanvas.width = video.videoWidth;
 
-        context.drawImage(
+        captureCanvas.height = video.videoHeight;
+
+        captureCtx.drawImage(
             video,
             0,
             0,
-            canvas.width,
-            canvas.height
+            captureCanvas.width,
+            captureCanvas.height
         );
 
         const blob = await new Promise(resolve => {
 
-            canvas.toBlob(
+            captureCanvas.toBlob(
                 resolve,
                 "image/jpeg",
                 0.7
@@ -319,9 +566,11 @@ async function sendFrame() {
             SERVER_URL + "/upload",
             {
                 method: "POST",
+
                 headers: {
                     "Content-Type": "image/jpeg"
                 },
+
                 body: blob
             }
         );
@@ -329,14 +578,15 @@ async function sendFrame() {
         if (!response.ok) {
 
             throw new Error(
-                "서버 응답 오류: HTTP " + response.status
+                "HTTP 오류: " + response.status
             );
 
         }
 
         const data = await response.json();
 
-        connectionBox.textContent = "서버 연결: 정상";
+        connectionBox.textContent =
+            "서버 연결: 정상";
 
         updateStatus(data);
 
@@ -359,21 +609,44 @@ async function sendFrame() {
 }
 
 
-// 서버 감지 상태 표시
+// =====================================
+// 서버 분석 결과
+// =====================================
+
 function updateStatus(data) {
 
-    document.getElementById("distance").textContent =
-        "좌표 차이: " + (data.angle ?? "--");
+    // 관절 좌표 그리기
+    drawLandmarks(data.landmarks);
 
+
+    // 몸통 기울기
+    angleBox.textContent =
+        "몸통 기울기: " +
+        (
+            data.angle !== null &&
+            data.angle !== undefined
+            ? data.angle + "°"
+            : "--"
+        );
+
+
+    // 아두이노 연결 상태
+    arduinoBox.textContent =
+        data.arduino_connected
+        ? "Arduino: 연결됨"
+        : "Arduino: 연결되지 않음";
+
+
+    // 낙상 상태
     if (data.state === "ALARM") {
 
-        showStatus("낙상 감지!", "alarm");
+        showStatus("낙상 감지! 경보 발생", "alarm");
 
         resetButton.disabled = false;
 
     } else if (data.state === "ARMED") {
 
-        showStatus("움직임 감지 중");
+        showStatus("정상 감지 중");
 
         resetButton.disabled = true;
 
@@ -382,7 +655,10 @@ function updateStatus(data) {
 }
 
 
+// =====================================
 // 경보 해제
+// =====================================
+
 async function resetAlarm() {
 
     try {
@@ -390,13 +666,17 @@ async function resetAlarm() {
         const response = await fetch(
             SERVER_URL + "/command",
             {
+
                 method: "POST",
+
                 headers: {
                     "Content-Type": "application/json"
                 },
+
                 body: JSON.stringify({
                     command: "RESET"
                 })
+
             }
         );
 
@@ -406,14 +686,24 @@ async function resetAlarm() {
 
         }
 
-        showStatus("감지 대기 중");
+        const data = await response.json();
+
+        if (!data.arduino_sent) {
+
+            throw new Error(
+                "Arduino에 RESET 명령을 전달하지 못했습니다."
+            );
+
+        }
+
+        showStatus("경보 해제 완료");
 
         resetButton.disabled = true;
 
     } catch (error) {
 
         alert(
-            "경보 해제 실패: " + error.message
+            "경보 해제 오류: " + error.message
         );
 
     }
@@ -421,7 +711,10 @@ async function resetAlarm() {
 }
 
 
+// =====================================
 // 카메라 종료
+// =====================================
+
 function stopCamera() {
 
     sending = false;
@@ -429,6 +722,7 @@ function stopCamera() {
     if (timer !== null) {
 
         clearInterval(timer);
+
         timer = null;
 
     }
@@ -445,13 +739,24 @@ function stopCamera() {
 
     video.srcObject = null;
 
+    ctx.clearRect(
+        0,
+        0,
+        overlay.width,
+        overlay.height
+    );
+
     startButton.disabled = false;
+
     stopButton.disabled = true;
 
 }
 
 
+// =====================================
 // 버튼 연결
+// =====================================
+
 startButton.addEventListener(
     "click",
     startCamera
@@ -468,6 +773,9 @@ stopButton.addEventListener(
         connectionBox.textContent =
             "서버 연결: 종료";
 
+        coordinatesBox.textContent =
+            "MediaPipe: 종료";
+
     }
 );
 
@@ -476,8 +784,6 @@ resetButton.addEventListener(
     resetAlarm
 );
 
-
-// 페이지 종료 시 카메라 종료
 window.addEventListener(
     "pagehide",
     stopCamera
