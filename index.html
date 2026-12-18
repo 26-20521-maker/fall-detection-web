@@ -3,8 +3,10 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>실시간 낙상 감지 시스템</title>
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>낙상 감지 시스템</title>
 
     <style>
         * {
@@ -14,481 +16,640 @@
         body {
             margin: 0;
             padding: 20px;
-            background: #101827;
-            color: white;
+            background: #eef2f7;
             font-family: Arial, sans-serif;
             text-align: center;
         }
 
-        h1 {
-            font-size: 25px;
+        .container {
+            max-width: 650px;
+            margin: auto;
+            padding: 25px;
+            background: white;
+            border-radius: 18px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         }
 
-        .camera-box {
-            position: relative;
+        h1 {
+            margin-bottom: 10px;
+            color: #1f2937;
+        }
+
+        .status {
+            margin: 18px 0;
+            padding: 16px;
+            border-radius: 12px;
+            background: #dbeafe;
+            color: #1e40af;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        video {
             width: 100%;
-            max-width: 640px;
-            margin: 20px auto;
+            max-height: 420px;
             background: black;
             border-radius: 12px;
-            overflow: hidden;
+            object-fit: contain;
         }
 
-        /* 원본 영상은 숨기고 캔버스 하나에 영상과 관절을 함께 표시 */
-        video {
-            display: none;
+        .settings {
+            margin-top: 20px;
+            text-align: left;
         }
 
-        canvas {
+        label {
             display: block;
+            margin: 12px 0 6px;
+            font-weight: bold;
+        }
+
+        input {
             width: 100%;
-            height: auto;
-            transform: scaleX(-1);
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
         }
 
         button {
-            padding: 13px 25px;
-            margin: 7px;
+            width: 100%;
+            padding: 15px;
+            margin-top: 12px;
             border: none;
-            border-radius: 8px;
-            font-size: 16px;
+            border-radius: 10px;
+            font-size: 17px;
+            font-weight: bold;
             cursor: pointer;
         }
 
-        #startBtn {
-            background: #16a36a;
+        #startButton {
+            background: #2563eb;
             color: white;
         }
 
-        #stopBtn {
-            background: #d94b4b;
+        #stopButton {
+            background: #64748b;
             color: white;
+        }
+
+        #resetButton {
+            background: #dc2626;
+            color: white;
+            font-size: 20px;
+            padding: 20px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
         }
 
         .info {
-            max-width: 640px;
-            margin: 15px auto;
-            padding: 18px;
-            background: #1e293b;
-            border-radius: 12px;
+            margin-top: 18px;
+            padding: 15px;
+            background: #f1f5f9;
+            border-radius: 10px;
+            text-align: left;
+            line-height: 1.8;
         }
 
-        #status {
-            font-size: 21px;
+        #message {
+            margin-top: 15px;
             font-weight: bold;
-            color: #45d69a;
+            color: #334155;
         }
 
-        #detail {
-            color: #cbd5e1;
-            font-size: 14px;
+        canvas {
+            display: none;
         }
     </style>
 </head>
 
 <body>
 
-    <h1>실시간 낙상 감지 시스템</h1>
-    <p>아이패드 카메라와 MediaPipe Pose를 이용한 자세 분석</p>
+<div class="container">
 
-    <div class="camera-box">
-        <video id="video" autoplay playsinline muted></video>
-        <canvas id="canvas"></canvas>
+    <h1>낙상 감지 시스템</h1>
+
+    <p>카메라 영상을 통해 낙상 여부를 확인합니다.</p>
+
+    <div id="status" class="status">
+        대기 모드
     </div>
 
-    <button id="startBtn">카메라 시작</button>
-    <button id="stopBtn">카메라 종료</button>
+    <video id="video"
+           autoplay
+           muted
+           playsinline>
+    </video>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="settings">
+
+        <label for="serverUrl">
+            노트북 서버 주소
+        </label>
+
+        <input
+            id="serverUrl"
+            type="url"
+            placeholder="https://YOUR-HTTPS-TUNNEL.ngrok-free.app"
+        >
+
+        <label for="apiToken">
+            서버 인증번호
+        </label>
+
+        <input
+            id="apiToken"
+            type="password"
+            placeholder="노트북 터미널에 표시된 인증번호"
+        >
+
+    </div>
+
+    <button id="startButton">
+        카메라 시작 및 감지 시작
+    </button>
+
+    <button id="stopButton">
+        카메라 중지
+    </button>
+
+    <button id="resetButton">
+        구조 완료 / 경보 해제
+    </button>
 
     <div class="info">
-        <h3>현재 분석 상태</h3>
-        <p id="status">카메라를 시작해 주세요.</p>
-        <p id="detail">MediaPipe 연결 대기 중</p>
+
+        <div>
+            연결 상태:
+            <span id="connection">연결 대기</span>
+        </div>
+
+        <div>
+            감지 상태:
+            <span id="detection">대기 중</span>
+        </div>
+
+        <div>
+            상체 기울기:
+            <span id="angle">-</span>
+        </div>
+
     </div>
 
-    <script type="module">
-        import {
-            PoseLandmarker,
-            FilesetResolver
-        } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    <div id="message">
+        서버 주소와 인증번호를 입력해 주세요.
+    </div>
 
-        const video = document.getElementById("video");
-        const canvas = document.getElementById("canvas");
-        const ctx = canvas.getContext("2d");
+</div>
 
-        const statusText = document.getElementById("status");
-        const detailText = document.getElementById("detail");
 
-        const startBtn = document.getElementById("startBtn");
-        const stopBtn = document.getElementById("stopBtn");
+<script>
 
-        let cameraStream = null;
-        let poseLandmarker = null;
-        let animationId = null;
-        let lastVideoTime = -1;
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
 
-        let horizontalStartTime = null;
+const statusBox = document.getElementById("status");
 
-        // 관절 연결 목록
-        const connections = [
-            [11, 12],
-            [11, 13], [13, 15],
-            [12, 14], [14, 16],
-            [11, 23], [12, 24],
-            [23, 24],
-            [23, 25], [25, 27],
-            [24, 26], [26, 28],
-            [27, 29], [29, 31],
-            [28, 30], [30, 32]
-        ];
+const connectionText =
+    document.getElementById("connection");
 
-        // MediaPipe 모델 불러오기
-        async function loadModel() {
+const detectionText =
+    document.getElementById("detection");
 
-            statusText.textContent = "AI 모델을 불러오는 중...";
-            detailText.textContent = "잠시 기다려 주세요.";
+const angleText =
+    document.getElementById("angle");
 
-            const vision = await FilesetResolver.forVisionTasks(
-                "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+const message =
+    document.getElementById("message");
+
+const startButton =
+    document.getElementById("startButton");
+
+const stopButton =
+    document.getElementById("stopButton");
+
+const resetButton =
+    document.getElementById("resetButton");
+
+let cameraStream = null;
+
+let sending = false;
+let animationId = null;
+
+let lastSendTime = 0;
+let isUploading = false;
+
+const SEND_INTERVAL = 200;
+
+
+// ==============================
+// 서버 주소 가져오기
+// ==============================
+
+function getServerUrl() {
+
+    return document
+        .getElementById("serverUrl")
+        .value
+        .trim()
+        .replace(/\/+$/, "");
+
+}
+
+
+// ==============================
+// 인증번호 가져오기
+// ==============================
+
+function getToken() {
+
+    return document
+        .getElementById("apiToken")
+        .value
+        .trim();
+
+}
+
+
+// ==============================
+// 서버 요청
+// ==============================
+
+async function sendRequest(path, options = {}) {
+
+    const serverUrl = getServerUrl();
+    const token = getToken();
+
+    if (!serverUrl || !token) {
+        throw new Error("서버 주소와 인증번호를 입력해 주세요.");
+    }
+
+    const response = await fetch(
+        serverUrl + path,
+        {
+            ...options,
+
+            headers: {
+                ...(options.headers || {}),
+                "X-API-Key": token
+            }
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "서버 요청 실패");
+    }
+
+    return data;
+}
+
+
+// ==============================
+// 상태 화면 변경
+// ==============================
+
+function updateState(state) {
+
+    if (state === "ARMED") {
+
+        statusBox.textContent = "낙상 감지 대기 중";
+
+        statusBox.style.background = "#dcfce7";
+        statusBox.style.color = "#166534";
+
+        detectionText.textContent = "정상 감지 대기";
+
+    }
+
+    else if (state === "ALARM") {
+
+        statusBox.textContent = "낙상 감지! 구조가 필요합니다.";
+
+        statusBox.style.background = "#fee2e2";
+        statusBox.style.color = "#991b1b";
+
+        detectionText.textContent = "낙상 감지";
+
+    }
+
+    else if (state === "WAITING_RECOVERY") {
+
+        statusBox.textContent = "경보 해제 - 정상 자세 확인 중";
+
+        statusBox.style.background = "#fef3c7";
+        statusBox.style.color = "#92400e";
+
+        detectionText.textContent = "정상 자세 확인 중";
+
+    }
+
+}
+
+
+// ==============================
+// 영상 전송
+// ==============================
+
+async function uploadFrame() {
+
+    if (!sending || !cameraStream || isUploading) {
+        return;
+    }
+
+    isUploading = true;
+
+    try {
+
+        const videoWidth = video.videoWidth;
+        const videoHeight = video.videoHeight;
+
+        if (!videoWidth || !videoHeight) {
+            return;
+        }
+
+        // 전송 영상 크기 조절
+        const width = 640;
+        const height = Math.round(
+            videoHeight * (width / videoWidth)
+        );
+
+        canvas.width = width;
+        canvas.height = height;
+
+        ctx.drawImage(
+            video,
+            0,
+            0,
+            width,
+            height
+        );
+
+        const blob = await new Promise(resolve => {
+
+            canvas.toBlob(
+                resolve,
+                "image/jpeg",
+                0.65
             );
 
-            poseLandmarker = await PoseLandmarker.createFromOptions(
-                vision,
-                {
-                    baseOptions: {
-                        modelAssetPath:
-                            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-                        delegate: "GPU"
-                    },
+        });
 
-                    runningMode: "VIDEO",
-                    numPoses: 1,
-
-                    minPoseDetectionConfidence: 0.5,
-                    minPosePresenceConfidence: 0.5,
-                    minTrackingConfidence: 0.5
-                }
-            );
+        if (!blob) {
+            return;
         }
 
-        // 카메라 시작
-        async function startCamera() {
+        const data = await sendRequest(
+            "/upload",
+            {
+                method: "POST",
 
-            startBtn.disabled = true;
+                headers: {
+                    "Content-Type": "image/jpeg"
+                },
 
-            try {
-
-                if (!window.isSecureContext) {
-                    throw new Error(
-                        "HTTPS 환경에서 접속해야 카메라를 사용할 수 있습니다."
-                    );
-                }
-
-                if (!navigator.mediaDevices?.getUserMedia) {
-                    throw new Error(
-                        "이 브라우저에서는 카메라 기능을 사용할 수 없습니다."
-                    );
-                }
-
-                statusText.textContent = "카메라 연결 중...";
-
-                cameraStream = await navigator.mediaDevices.getUserMedia({
-                    video: {
-                        facingMode: "user",
-                        width: { ideal: 640 },
-                        height: { ideal: 480 }
-                    },
-                    audio: false
-                });
-
-                video.srcObject = cameraStream;
-
-                await video.play();
-
-                // 캔버스 크기를 실제 카메라 영상 크기와 일치시킴
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-
-                document.querySelector(".camera-box").style.aspectRatio =
-                    `${video.videoWidth} / ${video.videoHeight}`;
-
-                await loadModel();
-
-                horizontalStartTime = null;
-                lastVideoTime = -1;
-
-                statusText.textContent = "정상 분석 중";
-                statusText.style.color = "#45d69a";
-
-                detailText.textContent =
-                    "사람의 자세를 인식하고 있습니다.";
-
-                detectPose();
-
-            } catch (error) {
-
-                console.error(error);
-
-                statusText.textContent = "실행 오류";
-
-                detailText.textContent =
-                    `${error.name || "Error"}: ${error.message}`;
-
-                stopCamera();
-
-            } finally {
-                startBtn.disabled = false;
+                body: blob
             }
+        );
+
+        connectionText.textContent = "서버 연결됨";
+
+        updateState(data.state);
+
+        angleText.textContent =
+            data.angle === null
+                ? "-"
+                : data.angle + "°";
+
+        if (!data.detected) {
+            message.textContent = "사람의 자세를 확인하는 중입니다.";
+        } else if (data.state === "ALARM") {
+            message.textContent = "낙상이 감지되었습니다. 구조가 필요합니다.";
+        } else if (data.state === "WAITING_RECOVERY") {
+            message.textContent = "정상 자세가 확인되면 감지가 재개됩니다.";
+        } else {
+            message.textContent = "정상적으로 자세를 분석하고 있습니다.";
         }
 
-        // 카메라 영상과 관절을 같은 캔버스에 표시
-        function drawPose(landmarks) {
+    }
 
-            // 1. 카메라 영상 그리기
-            ctx.drawImage(
-                video,
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
+    catch (error) {
 
-            // 2. 관절 연결선 그리기
-            ctx.strokeStyle = "#00ff99";
-            ctx.lineWidth = Math.max(3, canvas.width / 160);
+        connectionText.textContent = "연결 오류";
 
-            for (const [a, b] of connections) {
+        message.textContent = error.message;
 
-                const pointA = landmarks[a];
-                const pointB = landmarks[b];
+    }
 
-                if (
-                    (pointA.visibility ?? 0) < 0.5 ||
-                    (pointB.visibility ?? 0) < 0.5
-                ) {
-                    continue;
-                }
+    finally {
 
-                ctx.beginPath();
+        isUploading = false;
 
-                ctx.moveTo(
-                    pointA.x * canvas.width,
-                    pointA.y * canvas.height
-                );
+    }
 
-                ctx.lineTo(
-                    pointB.x * canvas.width,
-                    pointB.y * canvas.height
-                );
+}
 
-                ctx.stroke();
-            }
 
-            // 3. 관절 점 그리기
-            ctx.fillStyle = "#ffeb3b";
+// ==============================
+// 영상 전송 반복
+// ==============================
 
-            for (const point of landmarks) {
+function sendLoop(timestamp) {
 
-                if ((point.visibility ?? 0) < 0.5) continue;
+    if (!sending) {
+        return;
+    }
 
-                ctx.beginPath();
+    if (timestamp - lastSendTime >= SEND_INTERVAL) {
 
-                ctx.arc(
-                    point.x * canvas.width,
-                    point.y * canvas.height,
-                    Math.max(4, canvas.width / 130),
-                    0,
-                    Math.PI * 2
-                );
+        lastSendTime = timestamp;
 
-                ctx.fill();
-            }
+        uploadFrame();
+
+    }
+
+    animationId = requestAnimationFrame(sendLoop);
+
+}
+
+
+// ==============================
+// 카메라 시작
+// ==============================
+
+async function startCamera() {
+
+    try {
+
+        if (!getServerUrl() || !getToken()) {
+
+            message.textContent =
+                "서버 주소와 인증번호를 먼저 입력해 주세요.";
+
+            return;
+
         }
 
-        // 자세 분석
-        function analyzePose(landmarks) {
+        cameraStream =
+            await navigator.mediaDevices.getUserMedia({
 
-            const leftShoulder = landmarks[11];
-            const rightShoulder = landmarks[12];
+                video: {
+                    facingMode: "environment",
+                    width: { ideal: 640 },
+                    height: { ideal: 480 }
+                },
 
-            const leftHip = landmarks[23];
-            const rightHip = landmarks[24];
+                audio: false
 
-            const importantPoints = [
-                leftShoulder,
-                rightShoulder,
-                leftHip,
-                rightHip
-            ];
+            });
 
-            const visible = importantPoints.every(
-                point => (point.visibility ?? 0) > 0.5
-            );
+        video.srcObject = cameraStream;
 
-            if (!visible) {
+        await video.play();
 
-                horizontalStartTime = null;
+        sending = true;
 
-                statusText.textContent = "자세 인식 중...";
-                statusText.style.color = "#ffcc55";
+        lastSendTime = 0;
 
-                detailText.textContent =
-                    "어깨와 엉덩이가 카메라에 보이도록 해 주세요.";
+        connectionText.textContent = "영상 전송 중";
 
-                return;
+        message.textContent =
+            "카메라가 시작되었습니다.";
+
+        animationId =
+            requestAnimationFrame(sendLoop);
+
+        // 실제 서버 연결 확인
+        await sendRequest("/status");
+
+        message.textContent =
+            "서버 연결 성공! 낙상 감지를 시작합니다.";
+
+    }
+
+    catch (error) {
+
+        message.textContent =
+            "카메라 또는 서버 연결 오류: " + error.message;
+
+        stopCamera();
+
+    }
+
+}
+
+
+// ==============================
+// 카메라 중지
+// ==============================
+
+function stopCamera() {
+
+    sending = false;
+
+    if (animationId !== null) {
+
+        cancelAnimationFrame(animationId);
+
+        animationId = null;
+
+    }
+
+    if (cameraStream) {
+
+        cameraStream.getTracks().forEach(track => {
+            track.stop();
+        });
+
+        cameraStream = null;
+
+    }
+
+    video.srcObject = null;
+
+    connectionText.textContent = "카메라 중지";
+
+    message.textContent = "카메라가 중지되었습니다.";
+
+}
+
+
+// ==============================
+// 구조 완료 버튼
+// ==============================
+
+async function resetAlarm() {
+
+    try {
+
+        const data = await sendRequest(
+            "/command",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    command: "RESET"
+                })
             }
+        );
 
-            // 양쪽 어깨 중심
-            const shoulderX =
-                (leftShoulder.x + rightShoulder.x) / 2;
+        updateState(data.state);
 
-            const shoulderY =
-                (leftShoulder.y + rightShoulder.y) / 2;
+        if (data.arduino) {
 
-            // 양쪽 엉덩이 중심
-            const hipX =
-                (leftHip.x + rightHip.x) / 2;
+            message.textContent =
+                "경보가 종료되었습니다. 정상 자세를 확인한 뒤 감지가 재개됩니다.";
 
-            const hipY =
-                (leftHip.y + rightHip.y) / 2;
+        } else {
 
-            // 몸통 기울기 계산
-            const dx = hipX - shoulderX;
-            const dy = hipY - shoulderY;
+            message.textContent =
+                "서버는 초기화했지만 Arduino 연결을 확인해야 합니다.";
 
-            const angle =
-                Math.atan2(Math.abs(dx), Math.abs(dy))
-                * 180 / Math.PI;
-
-            detailText.textContent =
-                "몸통 기울기: " + angle.toFixed(1) + "도";
-
-            // 일정 시간 동안 몸통이 크게 기울어진 경우
-            if (angle > 60) {
-
-                if (horizontalStartTime === null) {
-                    horizontalStartTime = performance.now();
-                }
-
-                const elapsed =
-                    performance.now() - horizontalStartTime;
-
-                if (elapsed > 1200) {
-
-                    statusText.textContent = "낙상 의심";
-                    statusText.style.color = "#ff5555";
-
-                } else {
-
-                    statusText.textContent = "자세 변화 감지";
-                    statusText.style.color = "#ffcc55";
-                }
-
-            } else {
-
-                horizontalStartTime = null;
-
-                statusText.textContent = "정상 분석 중";
-                statusText.style.color = "#45d69a";
-            }
         }
 
-        // 실시간 MediaPipe 분석
-        function detectPose() {
+    }
 
-            if (
-                !poseLandmarker ||
-                video.readyState < 2
-            ) {
-                animationId = requestAnimationFrame(detectPose);
-                return;
-            }
+    catch (error) {
 
-            if (video.currentTime !== lastVideoTime) {
+        message.textContent =
+            "구조 완료 명령 실패: " + error.message;
 
-                lastVideoTime = video.currentTime;
+    }
 
-                const results =
-                    poseLandmarker.detectForVideo(
-                        video,
-                        performance.now()
-                    );
+}
 
-                if (results.landmarks.length > 0) {
 
-                    const landmarks = results.landmarks[0];
+// ==============================
+// 버튼 연결
+// ==============================
 
-                    drawPose(landmarks);
-                    analyzePose(landmarks);
+startButton.addEventListener(
+    "click",
+    startCamera
+);
 
-                } else {
+stopButton.addEventListener(
+    "click",
+    stopCamera
+);
 
-                    // 사람이 없을 때도 카메라 영상 표시
-                    ctx.drawImage(
-                        video,
-                        0,
-                        0,
-                        canvas.width,
-                        canvas.height
-                    );
+resetButton.addEventListener(
+    "click",
+    resetAlarm
+);
 
-                    horizontalStartTime = null;
-
-                    statusText.textContent = "사람을 찾는 중...";
-                    statusText.style.color = "#ffcc55";
-
-                    detailText.textContent =
-                        "전신이 카메라에 보이도록 해 주세요.";
-                }
-            }
-
-            animationId = requestAnimationFrame(detectPose);
-        }
-
-        // 카메라 종료
-        function stopCamera() {
-
-            if (animationId !== null) {
-                cancelAnimationFrame(animationId);
-                animationId = null;
-            }
-
-            if (cameraStream) {
-
-                cameraStream.getTracks().forEach(
-                    track => track.stop()
-                );
-
-                cameraStream = null;
-            }
-
-            video.srcObject = null;
-
-            ctx.clearRect(
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-
-            if (poseLandmarker) {
-                poseLandmarker.close();
-                poseLandmarker = null;
-            }
-
-            horizontalStartTime = null;
-            lastVideoTime = -1;
-
-            statusText.textContent = "카메라 종료";
-            statusText.style.color = "#45d69a";
-
-            detailText.textContent =
-                "분석이 중지되었습니다.";
-        }
-
-        startBtn.addEventListener("click", startCamera);
-        stopBtn.addEventListener("click", stopCamera);
-
-    </script>
+</script>
 
 </body>
 </html>
