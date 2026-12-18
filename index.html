@@ -188,7 +188,7 @@ function showStatus(message, type = "normal") {
 }
 
 
-// 카메라 시작
+// 카메라 시작 (전면 셀카 카메라)
 async function startCamera() {
 
     try {
@@ -197,18 +197,18 @@ async function startCamera() {
             !navigator.mediaDevices.getUserMedia) {
 
             throw new Error(
-                "이 브라우저에서 카메라 사용을 지원하지 않습니다. HTTPS 접속을 확인해 주세요."
+                "브라우저에서 카메라를 사용할 수 없습니다. HTTPS 접속을 확인해 주세요."
             );
 
         }
 
-        showStatus("카메라 연결 중...");
+        showStatus("전면 카메라 연결 중...");
 
         cameraStream = await navigator.mediaDevices.getUserMedia({
 
             video: {
                 facingMode: {
-                    ideal: "environment"
+                    ideal: "user"
                 },
                 width: {
                     ideal: 640
@@ -245,9 +245,9 @@ async function startCamera() {
         startButton.disabled = true;
         stopButton.disabled = false;
 
-        showStatus("카메라 실행 성공");
+        showStatus("전면 카메라 실행 성공");
 
-        // 서버 전송 시작
+        // 서버 영상 전송
         timer = setInterval(sendFrame, 500);
 
     } catch (error) {
@@ -361,7 +361,7 @@ function updateStatus(data) {
 
     } else if (data.state === "ARMED") {
 
-        showStatus("정상 감지 중");
+        showStatus("감지 중");
 
         resetButton.disabled = true;
 
