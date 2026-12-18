@@ -27,7 +27,6 @@ body {
 
 h1 {
     text-align: center;
-    color: #222;
 }
 
 .card {
@@ -55,6 +54,7 @@ video {
     color: #16843b;
     font-size: 20px;
     font-weight: bold;
+    word-break: keep-all;
 }
 
 .alarm {
@@ -80,7 +80,6 @@ button {
 
 button:disabled {
     opacity: 0.5;
-    cursor: not-allowed;
 }
 
 .start {
@@ -100,6 +99,7 @@ button:disabled {
 
 p {
     line-height: 1.5;
+    overflow-wrap: anywhere;
 }
 </style>
 </head>
@@ -158,6 +158,7 @@ p {
 // 노트북 Flask 서버 주소
 const SERVER_URL = "http://10.88.48.156:5000";
 
+// HTML 요소
 const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const context = canvas.getContext("2d");
@@ -169,6 +170,7 @@ const startButton = document.getElementById("startButton");
 const stopButton = document.getElementById("stopButton");
 const resetButton = document.getElementById("resetButton");
 
+// 변수
 let cameraStream = null;
 let sending = false;
 let timer = null;
@@ -188,7 +190,7 @@ function showStatus(message, type = "normal") {
 }
 
 
-// 카메라 시작 (전면 셀카 카메라)
+// 전면 카메라 시작
 async function startCamera() {
 
     try {
@@ -197,18 +199,19 @@ async function startCamera() {
             !navigator.mediaDevices.getUserMedia) {
 
             throw new Error(
-                "브라우저에서 카메라를 사용할 수 없습니다. HTTPS 접속을 확인해 주세요."
+                "카메라를 사용할 수 없습니다. HTTPS 접속을 확인해 주세요."
             );
 
         }
 
         showStatus("전면 카메라 연결 중...");
 
+        // 반드시 전면 카메라 사용
         cameraStream = await navigator.mediaDevices.getUserMedia({
 
             video: {
                 facingMode: {
-                    ideal: "user"
+                    exact: "user"
                 },
                 width: {
                     ideal: 640
@@ -224,6 +227,7 @@ async function startCamera() {
 
         video.srcObject = cameraStream;
 
+        // 영상 준비 대기
         await new Promise((resolve, reject) => {
 
             video.onloadedmetadata = resolve;
@@ -237,7 +241,9 @@ async function startCamera() {
         await video.play();
 
         if (!video.videoWidth || !video.videoHeight) {
+
             throw new Error("카메라 영상이 준비되지 않았습니다.");
+
         }
 
         sending = true;
@@ -247,7 +253,7 @@ async function startCamera() {
 
         showStatus("전면 카메라 실행 성공");
 
-        // 서버 영상 전송
+        // 0.5초마다 영상 전송
         timer = setInterval(sendFrame, 500);
 
     } catch (error) {
@@ -304,7 +310,9 @@ async function sendFrame() {
         });
 
         if (!blob) {
+
             throw new Error("영상 변환 실패");
+
         }
 
         const response = await fetch(
@@ -319,7 +327,11 @@ async function sendFrame() {
         );
 
         if (!response.ok) {
-            throw new Error("서버 응답 오류");
+
+            throw new Error(
+                "서버 응답 오류: HTTP " + response.status
+            );
+
         }
 
         const data = await response.json();
@@ -331,10 +343,10 @@ async function sendFrame() {
     } catch (error) {
 
         connectionBox.textContent =
-            "서버 연결: 실패";
+            "서버 연결 실패: " + error.message;
 
         showStatus(
-            "영상 전송 실패 - 서버 연결 확인 필요",
+            "영상 전송 실패",
             "error"
         );
 
@@ -347,7 +359,7 @@ async function sendFrame() {
 }
 
 
-// 서버 상태 표시
+// 서버 감지 상태 표시
 function updateStatus(data) {
 
     document.getElementById("distance").textContent =
@@ -361,7 +373,7 @@ function updateStatus(data) {
 
     } else if (data.state === "ARMED") {
 
-        showStatus("감지 중");
+        showStatus("움직임 감지 중");
 
         resetButton.disabled = true;
 
@@ -389,7 +401,9 @@ async function resetAlarm() {
         );
 
         if (!response.ok) {
+
             throw new Error("경보 해제 실패");
+
         }
 
         showStatus("감지 대기 중");
@@ -462,6 +476,8 @@ resetButton.addEventListener(
     resetAlarm
 );
 
+
+// 페이지 종료 시 카메라 종료
 window.addEventListener(
     "pagehide",
     stopCamera
