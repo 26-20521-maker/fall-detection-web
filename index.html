@@ -2,128 +2,89 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>낙상 감지 시스템</title>
+<title>낙상 감지 시스템</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+<style>
+* {
+    box-sizing: border-box;
+}
 
-        body {
-            margin: 0;
-            padding: 20px;
-            background: #eef2f7;
-            font-family: Arial, sans-serif;
-            text-align: center;
-        }
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: Arial, sans-serif;
+    background: #f1f4f8;
+    color: #222;
+}
 
-        .container {
-            max-width: 650px;
-            margin: auto;
-            padding: 25px;
-            background: white;
-            border-radius: 18px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        }
+.container {
+    max-width: 650px;
+    margin: auto;
+}
 
-        h1 {
-            margin-bottom: 10px;
-            color: #1f2937;
-        }
+h1 {
+    text-align: center;
+}
 
-        .status {
-            margin: 18px 0;
-            padding: 16px;
-            border-radius: 12px;
-            background: #dbeafe;
-            color: #1e40af;
-            font-size: 19px;
-            font-weight: bold;
-        }
+.card {
+    background: white;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 15px;
+    box-shadow: 0 3px 12px #00000010;
+}
 
-        video {
-            width: 100%;
-            max-height: 420px;
-            background: black;
-            border-radius: 12px;
-            object-fit: contain;
-        }
+video {
+    width: 100%;
+    border-radius: 12px;
+    background: #222;
+    transform: scaleX(-1);
+}
 
-        .settings {
-            margin-top: 20px;
-            text-align: left;
-        }
+.status {
+    padding: 20px;
+    text-align: center;
+    border-radius: 10px;
+    background: #dff5e5;
+    color: #16843b;
+    font-size: 20px;
+    font-weight: bold;
+}
 
-        label {
-            display: block;
-            margin: 12px 0 6px;
-            font-weight: bold;
-        }
+.alarm {
+    background: #ffe0e0;
+    color: #d00000;
+}
 
-        input {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            font-size: 14px;
-        }
+button {
+    width: 100%;
+    padding: 16px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 10px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-        button {
-            width: 100%;
-            padding: 15px;
-            margin-top: 12px;
-            border: none;
-            border-radius: 10px;
-            font-size: 17px;
-            font-weight: bold;
-            cursor: pointer;
-        }
+button:disabled {
+    opacity: 0.5;
+}
 
-        #startButton {
-            background: #2563eb;
-            color: white;
-        }
+.start {
+    background: #2676d9;
+    color: white;
+}
 
-        #stopButton {
-            background: #64748b;
-            color: white;
-        }
+.reset {
+    background: #d93636;
+    color: white;
+}
 
-        #resetButton {
-            background: #dc2626;
-            color: white;
-            font-size: 20px;
-            padding: 20px;
-        }
-
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .info {
-            margin-top: 18px;
-            padding: 15px;
-            background: #f1f5f9;
-            border-radius: 10px;
-            text-align: left;
-            line-height: 1.8;
-        }
-
-        #message {
-            margin-top: 15px;
-            font-weight: bold;
-            color: #334155;
-        }
-
-        canvas {
-            display: none;
-        }
-    </style>
+</style>
 </head>
 
 <body>
@@ -132,522 +93,235 @@
 
     <h1>낙상 감지 시스템</h1>
 
-    <p>카메라 영상을 통해 낙상 여부를 확인합니다.</p>
+    <div class="card">
 
-    <div id="status" class="status">
-        대기 모드
-    </div>
+        <h2>실시간 카메라</h2>
 
-    <video id="video"
-           autoplay
-           muted
-           playsinline>
-    </video>
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas" hidden></canvas>
 
-    <canvas id="canvas"></canvas>
+        <button class="start" id="startButton">
+            감지 시작
+        </button>
 
-    <div class="settings">
-
-        <label for="serverUrl">
-            노트북 서버 주소
-        </label>
-
-        <input
-            id="serverUrl"
-            type="url"
-            placeholder="https://YOUR-HTTPS-TUNNEL.ngrok-free.app"
-        >
-
-        <label for="apiToken">
-            서버 인증번호
-        </label>
-
-        <input
-            id="apiToken"
-            type="password"
-            placeholder="노트북 터미널에 표시된 인증번호"
-        >
+        <button class="reset" id="resetButton" disabled>
+            경보 해제
+        </button>
 
     </div>
 
-    <button id="startButton">
-        카메라 시작 및 감지 시작
-    </button>
+    <div class="card">
 
-    <button id="stopButton">
-        카메라 중지
-    </button>
+        <h2>감지 상태</h2>
 
-    <button id="resetButton">
-        구조 완료 / 경보 해제
-    </button>
-
-    <div class="info">
-
-        <div>
-            연결 상태:
-            <span id="connection">연결 대기</span>
+        <div id="status" class="status">
+            감지 대기 중
         </div>
 
-        <div>
-            감지 상태:
-            <span id="detection">대기 중</span>
-        </div>
+        <p id="distance">좌표 차이: --</p>
 
-        <div>
-            상체 기울기:
-            <span id="angle">-</span>
-        </div>
-
-    </div>
-
-    <div id="message">
-        서버 주소와 인증번호를 입력해 주세요.
     </div>
 
 </div>
 
-
 <script>
+
+// 노트북 Flask 서버 주소
+const SERVER_URL = "http://10.88.48.156:5000";
 
 const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
+const context = canvas.getContext("2d");
 
 const statusBox = document.getElementById("status");
-
-const connectionText =
-    document.getElementById("connection");
-
-const detectionText =
-    document.getElementById("detection");
-
-const angleText =
-    document.getElementById("angle");
-
-const message =
-    document.getElementById("message");
-
-const startButton =
-    document.getElementById("startButton");
-
-const stopButton =
-    document.getElementById("stopButton");
-
-const resetButton =
-    document.getElementById("resetButton");
+const startButton = document.getElementById("startButton");
+const resetButton = document.getElementById("resetButton");
 
 let cameraStream = null;
-
 let sending = false;
-let animationId = null;
+let timer = null;
+let busy = false;
 
-let lastSendTime = 0;
-let isUploading = false;
 
-const SEND_INTERVAL = 200;
-
-
-// ==============================
-// 서버 주소 가져오기
-// ==============================
-
-function getServerUrl() {
-
-    return document
-        .getElementById("serverUrl")
-        .value
-        .trim()
-        .replace(/\/+$/, "");
-
-}
-
-
-// ==============================
-// 인증번호 가져오기
-// ==============================
-
-function getToken() {
-
-    return document
-        .getElementById("apiToken")
-        .value
-        .trim();
-
-}
-
-
-// ==============================
-// 서버 요청
-// ==============================
-
-async function sendRequest(path, options = {}) {
-
-    const serverUrl = getServerUrl();
-    const token = getToken();
-
-    if (!serverUrl || !token) {
-        throw new Error("서버 주소와 인증번호를 입력해 주세요.");
-    }
-
-    const response = await fetch(
-        serverUrl + path,
-        {
-            ...options,
-
-            headers: {
-                ...(options.headers || {}),
-                "X-API-Key": token
-            }
-        }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "서버 요청 실패");
-    }
-
-    return data;
-}
-
-
-// ==============================
-// 상태 화면 변경
-// ==============================
-
-function updateState(state) {
-
-    if (state === "ARMED") {
-
-        statusBox.textContent = "낙상 감지 대기 중";
-
-        statusBox.style.background = "#dcfce7";
-        statusBox.style.color = "#166534";
-
-        detectionText.textContent = "정상 감지 대기";
-
-    }
-
-    else if (state === "ALARM") {
-
-        statusBox.textContent = "낙상 감지! 구조가 필요합니다.";
-
-        statusBox.style.background = "#fee2e2";
-        statusBox.style.color = "#991b1b";
-
-        detectionText.textContent = "낙상 감지";
-
-    }
-
-    else if (state === "WAITING_RECOVERY") {
-
-        statusBox.textContent = "경보 해제 - 정상 자세 확인 중";
-
-        statusBox.style.background = "#fef3c7";
-        statusBox.style.color = "#92400e";
-
-        detectionText.textContent = "정상 자세 확인 중";
-
-    }
-
-}
-
-
-// ==============================
-// 영상 전송
-// ==============================
-
-async function uploadFrame() {
-
-    if (!sending || !cameraStream || isUploading) {
-        return;
-    }
-
-    isUploading = true;
-
-    try {
-
-        const videoWidth = video.videoWidth;
-        const videoHeight = video.videoHeight;
-
-        if (!videoWidth || !videoHeight) {
-            return;
-        }
-
-        // 전송 영상 크기 조절
-        const width = 640;
-        const height = Math.round(
-            videoHeight * (width / videoWidth)
-        );
-
-        canvas.width = width;
-        canvas.height = height;
-
-        ctx.drawImage(
-            video,
-            0,
-            0,
-            width,
-            height
-        );
-
-        const blob = await new Promise(resolve => {
-
-            canvas.toBlob(
-                resolve,
-                "image/jpeg",
-                0.65
-            );
-
-        });
-
-        if (!blob) {
-            return;
-        }
-
-        const data = await sendRequest(
-            "/upload",
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "image/jpeg"
-                },
-
-                body: blob
-            }
-        );
-
-        connectionText.textContent = "서버 연결됨";
-
-        updateState(data.state);
-
-        angleText.textContent =
-            data.angle === null
-                ? "-"
-                : data.angle + "°";
-
-        if (!data.detected) {
-            message.textContent = "사람의 자세를 확인하는 중입니다.";
-        } else if (data.state === "ALARM") {
-            message.textContent = "낙상이 감지되었습니다. 구조가 필요합니다.";
-        } else if (data.state === "WAITING_RECOVERY") {
-            message.textContent = "정상 자세가 확인되면 감지가 재개됩니다.";
-        } else {
-            message.textContent = "정상적으로 자세를 분석하고 있습니다.";
-        }
-
-    }
-
-    catch (error) {
-
-        connectionText.textContent = "연결 오류";
-
-        message.textContent = error.message;
-
-    }
-
-    finally {
-
-        isUploading = false;
-
-    }
-
-}
-
-
-// ==============================
-// 영상 전송 반복
-// ==============================
-
-function sendLoop(timestamp) {
-
-    if (!sending) {
-        return;
-    }
-
-    if (timestamp - lastSendTime >= SEND_INTERVAL) {
-
-        lastSendTime = timestamp;
-
-        uploadFrame();
-
-    }
-
-    animationId = requestAnimationFrame(sendLoop);
-
-}
-
-
-// ==============================
 // 카메라 시작
-// ==============================
-
 async function startCamera() {
 
     try {
 
-        if (!getServerUrl() || !getToken()) {
-
-            message.textContent =
-                "서버 주소와 인증번호를 먼저 입력해 주세요.";
-
-            return;
-
-        }
-
-        cameraStream =
-            await navigator.mediaDevices.getUserMedia({
-
-                video: {
-                    facingMode: "environment",
-                    width: { ideal: 640 },
-                    height: { ideal: 480 }
-                },
-
-                audio: false
-
-            });
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: "environment",
+                width: 640,
+                height: 480
+            },
+            audio: false
+        });
 
         video.srcObject = cameraStream;
-
         await video.play();
 
         sending = true;
+        startButton.disabled = true;
 
-        lastSendTime = 0;
+        statusBox.textContent = "서버 연결 확인 중";
 
-        connectionText.textContent = "영상 전송 중";
+        timer = setInterval(sendFrame, 250);
 
-        message.textContent =
-            "카메라가 시작되었습니다.";
+    } catch (error) {
 
-        animationId =
-            requestAnimationFrame(sendLoop);
-
-        // 실제 서버 연결 확인
-        await sendRequest("/status");
-
-        message.textContent =
-            "서버 연결 성공! 낙상 감지를 시작합니다.";
-
-    }
-
-    catch (error) {
-
-        message.textContent =
-            "카메라 또는 서버 연결 오류: " + error.message;
-
-        stopCamera();
+        alert("카메라 실행 실패: " + error.message);
 
     }
 
 }
 
 
-// ==============================
-// 카메라 중지
-// ==============================
+// 영상 전송
+async function sendFrame() {
 
-function stopCamera() {
-
-    sending = false;
-
-    if (animationId !== null) {
-
-        cancelAnimationFrame(animationId);
-
-        animationId = null;
-
+    if (!sending || video.readyState < 2 || busy) {
+        return;
     }
 
-    if (cameraStream) {
+    busy = true;
 
-        cameraStream.getTracks().forEach(track => {
-            track.stop();
+    try {
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        context.drawImage(
+            video,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        const blob = await new Promise(resolve => {
+            canvas.toBlob(resolve, "image/jpeg", 0.7);
         });
 
-        cameraStream = null;
+        if (!blob) {
+            throw new Error("영상 변환 실패");
+        }
+
+        const response = await fetch(
+            SERVER_URL + "/upload",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "image/jpeg"
+                },
+                body: blob
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("서버 전송 실패");
+        }
+
+        const data = await response.json();
+
+        updateStatus(data);
+
+    } catch (error) {
+
+        statusBox.textContent = "서버 연결 확인 필요";
+
+    } finally {
+
+        busy = false;
 
     }
-
-    video.srcObject = null;
-
-    connectionText.textContent = "카메라 중지";
-
-    message.textContent = "카메라가 중지되었습니다.";
 
 }
 
 
-// ==============================
-// 구조 완료 버튼
-// ==============================
+// 상태 표시
+function updateStatus(data) {
 
+    if (data.state === "ALARM") {
+
+        statusBox.textContent = "낙상 감지!";
+        statusBox.className = "status alarm";
+
+        resetButton.disabled = false;
+
+    } else if (data.state === "ARMED") {
+
+        statusBox.textContent = "감지 중";
+        statusBox.className = "status";
+
+        resetButton.disabled = true;
+
+    }
+
+    document.getElementById("distance").textContent =
+        "좌표 차이: " + (data.angle ?? "--");
+
+}
+
+
+// 경보 해제
 async function resetAlarm() {
 
     try {
 
-        const data = await sendRequest(
-            "/command",
+        const response = await fetch(
+            SERVER_URL + "/command",
             {
                 method: "POST",
-
                 headers: {
                     "Content-Type": "application/json"
                 },
-
                 body: JSON.stringify({
                     command: "RESET"
                 })
             }
         );
 
-        updateState(data.state);
-
-        if (data.arduino) {
-
-            message.textContent =
-                "경보가 종료되었습니다. 정상 자세를 확인한 뒤 감지가 재개됩니다.";
-
-        } else {
-
-            message.textContent =
-                "서버는 초기화했지만 Arduino 연결을 확인해야 합니다.";
-
+        if (!response.ok) {
+            throw new Error("경보 해제 실패");
         }
 
-    }
+        statusBox.textContent = "감지 중";
+        statusBox.className = "status";
 
-    catch (error) {
+        resetButton.disabled = true;
 
-        message.textContent =
-            "구조 완료 명령 실패: " + error.message;
+    } catch (error) {
+
+        alert("경보 해제 실패: " + error.message);
 
     }
 
 }
 
 
-// ==============================
 // 버튼 연결
-// ==============================
+startButton.addEventListener("click", startCamera);
+resetButton.addEventListener("click", resetAlarm);
 
-startButton.addEventListener(
-    "click",
-    startCamera
-);
 
-stopButton.addEventListener(
-    "click",
-    stopCamera
-);
+// 페이지 종료 시 카메라 종료
+function stopCamera() {
 
-resetButton.addEventListener(
-    "click",
-    resetAlarm
-);
+    sending = false;
+
+    if (timer) {
+        clearInterval(timer);
+        timer = null;
+    }
+
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+}
+
+window.addEventListener("pagehide", stopCamera);
 
 </script>
 
