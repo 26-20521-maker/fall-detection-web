@@ -27,6 +27,7 @@ body {
 
 h1 {
     text-align: center;
+    color: #222;
 }
 
 .card {
@@ -39,8 +40,10 @@ h1 {
 
 video {
     width: 100%;
+    min-height: 250px;
     border-radius: 12px;
     background: #222;
+    object-fit: cover;
     transform: scaleX(-1);
 }
 
@@ -59,6 +62,11 @@ video {
     color: #d00000;
 }
 
+.error {
+    background: #fff0d9;
+    color: #a65b00;
+}
+
 button {
     width: 100%;
     padding: 16px;
@@ -72,6 +80,7 @@ button {
 
 button:disabled {
     opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .start {
@@ -84,6 +93,14 @@ button:disabled {
     color: white;
 }
 
+.stop {
+    background: #555;
+    color: white;
+}
+
+p {
+    line-height: 1.5;
+}
 </style>
 </head>
 
@@ -97,15 +114,21 @@ button:disabled {
 
         <h2>실시간 카메라</h2>
 
-        <video id="video" autoplay playsinline muted></video>
+        <video
+            id="video"
+            autoplay
+            playsinline
+            muted>
+        </video>
+
         <canvas id="canvas" hidden></canvas>
 
         <button class="start" id="startButton">
             감지 시작
         </button>
 
-        <button class="reset" id="resetButton" disabled>
-            경보 해제
+        <button class="stop" id="stopButton" disabled>
+            감지 종료
         </button>
 
     </div>
@@ -119,6 +142,12 @@ button:disabled {
         </div>
 
         <p id="distance">좌표 차이: --</p>
+
+        <p id="connection">서버 연결: 확인 전</p>
+
+        <button class="reset" id="resetButton" disabled>
+            경보 해제
+        </button>
 
     </div>
 
@@ -134,7 +163,10 @@ const canvas = document.getElementById("canvas");
 const context = canvas.getContext("2d");
 
 const statusBox = document.getElementById("status");
+const connectionBox = document.getElementById("connection");
+
 const startButton = document.getElementById("startButton");
+const stopButton = document.getElementById("stopButton");
 const resetButton = document.getElementById("resetButton");
 
 let cameraStream = null;
@@ -143,33 +175,96 @@ let timer = null;
 let busy = false;
 
 
+// 상태 표시
+function showStatus(message, type = "normal") {
+
+    statusBox.textContent = message;
+
+    statusBox.className =
+        type === "alarm" ? "status alarm" :
+        type === "error" ? "status error" :
+        "status";
+
+}
+
+
 // 카메라 시작
 async function startCamera() {
 
     try {
 
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+
+            throw new Error(
+                "이 브라우저에서 카메라 사용을 지원하지 않습니다. HTTPS 접속을 확인해 주세요."
+            );
+
+        }
+
+        showStatus("카메라 연결 중...");
+
         cameraStream = await navigator.mediaDevices.getUserMedia({
+
             video: {
-                facingMode: "environment",
-                width: 640,
-                height: 480
+                facingMode: {
+                    ideal: "environment"
+                },
+                width: {
+                    ideal: 640
+                },
+                height: {
+                    ideal: 480
+                }
             },
+
             audio: false
+
         });
 
         video.srcObject = cameraStream;
+
+        await new Promise((resolve, reject) => {
+
+            video.onloadedmetadata = resolve;
+
+            video.onerror = () => {
+                reject(new Error("카메라 영상 불러오기 실패"));
+            };
+
+        });
+
         await video.play();
 
+        if (!video.videoWidth || !video.videoHeight) {
+            throw new Error("카메라 영상이 준비되지 않았습니다.");
+        }
+
         sending = true;
+
         startButton.disabled = true;
+        stopButton.disabled = false;
 
-        statusBox.textContent = "서버 연결 확인 중";
+        showStatus("카메라 실행 성공");
 
-        timer = setInterval(sendFrame, 250);
+        // 서버 전송 시작
+        timer = setInterval(sendFrame, 500);
 
     } catch (error) {
 
-        alert("카메라 실행 실패: " + error.message);
+        stopCamera();
+
+        showStatus(
+            "카메라 실행 실패: " + error.message,
+            "error"
+        );
+
+        alert(
+            "카메라 오류\n" +
+            error.name +
+            "\n" +
+            error.message
+        );
 
     }
 
@@ -179,7 +274,7 @@ async function startCamera() {
 // 영상 전송
 async function sendFrame() {
 
-    if (!sending || video.readyState < 2 || busy) {
+    if (!sending || busy || video.readyState < 2) {
         return;
     }
 
@@ -199,7 +294,13 @@ async function sendFrame() {
         );
 
         const blob = await new Promise(resolve => {
-            canvas.toBlob(resolve, "image/jpeg", 0.7);
+
+            canvas.toBlob(
+                resolve,
+                "image/jpeg",
+                0.7
+            );
+
         });
 
         if (!blob) {
@@ -218,16 +319,24 @@ async function sendFrame() {
         );
 
         if (!response.ok) {
-            throw new Error("서버 전송 실패");
+            throw new Error("서버 응답 오류");
         }
 
         const data = await response.json();
+
+        connectionBox.textContent = "서버 연결: 정상";
 
         updateStatus(data);
 
     } catch (error) {
 
-        statusBox.textContent = "서버 연결 확인 필요";
+        connectionBox.textContent =
+            "서버 연결: 실패";
+
+        showStatus(
+            "영상 전송 실패 - 서버 연결 확인 필요",
+            "error"
+        );
 
     } finally {
 
@@ -238,27 +347,25 @@ async function sendFrame() {
 }
 
 
-// 상태 표시
+// 서버 상태 표시
 function updateStatus(data) {
+
+    document.getElementById("distance").textContent =
+        "좌표 차이: " + (data.angle ?? "--");
 
     if (data.state === "ALARM") {
 
-        statusBox.textContent = "낙상 감지!";
-        statusBox.className = "status alarm";
+        showStatus("낙상 감지!", "alarm");
 
         resetButton.disabled = false;
 
     } else if (data.state === "ARMED") {
 
-        statusBox.textContent = "감지 중";
-        statusBox.className = "status";
+        showStatus("정상 감지 중");
 
         resetButton.disabled = true;
 
     }
-
-    document.getElementById("distance").textContent =
-        "좌표 차이: " + (data.angle ?? "--");
 
 }
 
@@ -285,43 +392,80 @@ async function resetAlarm() {
             throw new Error("경보 해제 실패");
         }
 
-        statusBox.textContent = "감지 중";
-        statusBox.className = "status";
+        showStatus("감지 대기 중");
 
         resetButton.disabled = true;
 
     } catch (error) {
 
-        alert("경보 해제 실패: " + error.message);
+        alert(
+            "경보 해제 실패: " + error.message
+        );
 
     }
+
+}
+
+
+// 카메라 종료
+function stopCamera() {
+
+    sending = false;
+
+    if (timer !== null) {
+
+        clearInterval(timer);
+        timer = null;
+
+    }
+
+    if (cameraStream !== null) {
+
+        cameraStream.getTracks().forEach(track => {
+            track.stop();
+        });
+
+        cameraStream = null;
+
+    }
+
+    video.srcObject = null;
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
 
 }
 
 
 // 버튼 연결
-startButton.addEventListener("click", startCamera);
-resetButton.addEventListener("click", resetAlarm);
+startButton.addEventListener(
+    "click",
+    startCamera
+);
 
+stopButton.addEventListener(
+    "click",
+    () => {
 
-// 페이지 종료 시 카메라 종료
-function stopCamera() {
+        stopCamera();
 
-    sending = false;
+        showStatus("감지 종료");
 
-    if (timer) {
-        clearInterval(timer);
-        timer = null;
+        connectionBox.textContent =
+            "서버 연결: 종료";
+
     }
+);
 
-    if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop());
-        cameraStream = null;
-    }
+resetButton.addEventListener(
+    "click",
+    resetAlarm
+);
 
-}
-
-window.addEventListener("pagehide", stopCamera);
+window.addEventListener(
+    "pagehide",
+    stopCamera
+);
 
 </script>
 
