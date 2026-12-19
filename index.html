@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -164,7 +164,6 @@ button:disabled {
 
     </div>
 
-
     <div class="card">
 
         <h2>감지 상태</h2>
@@ -201,14 +200,14 @@ button:disabled {
 
 </div>
 
-
 <script>
 
 // =====================================
-// 서버 주소
+// 서버 주소 (ngrok HTTPS)
 // =====================================
 
-const SERVER_URL = "http://10.88.48.156:5000";
+const SERVER_URL =
+    "https://quicken-lankiness-vacate.ngrok-free.dev";
 
 
 // =====================================
@@ -243,10 +242,7 @@ const stopButton =
 const resetButton =
     document.getElementById("resetButton");
 
-
-// 영상 전송용 별도 캔버스
 const captureCanvas = document.createElement("canvas");
-
 const captureCtx = captureCanvas.getContext("2d");
 
 
@@ -255,11 +251,8 @@ const captureCtx = captureCanvas.getContext("2d");
 // =====================================
 
 let cameraStream = null;
-
 let sending = false;
-
 let timer = null;
-
 let busy = false;
 
 
@@ -268,40 +261,17 @@ let busy = false;
 // =====================================
 
 const connections = [
-
     [11, 12],
-
-    [11, 13],
-    [13, 15],
-    [15, 17],
-    [15, 19],
-    [15, 21],
-    [17, 19],
-
-    [12, 14],
-    [14, 16],
-    [16, 18],
-    [16, 20],
-    [16, 22],
-    [18, 20],
-
-    [11, 23],
-    [12, 24],
-
+    [11, 13], [13, 15], [15, 17],
+    [15, 19], [15, 21], [17, 19],
+    [12, 14], [14, 16], [16, 18],
+    [16, 20], [16, 22], [18, 20],
+    [11, 23], [12, 24],
     [23, 24],
-
-    [23, 25],
-    [25, 27],
-    [27, 29],
-    [29, 31],
-    [27, 31],
-
-    [24, 26],
-    [26, 28],
-    [28, 30],
-    [30, 32],
-    [28, 32]
-
+    [23, 25], [25, 27], [27, 29],
+    [29, 31], [27, 31],
+    [24, 26], [26, 28], [28, 30],
+    [30, 32], [28, 32]
 ];
 
 
@@ -319,12 +289,11 @@ function showStatus(message, type = "normal") {
         : type === "error"
         ? "status error"
         : "status";
-
 }
 
 
 // =====================================
-// MediaPipe 좌표 그리기
+// 관절 좌표 그리기
 // =====================================
 
 function drawLandmarks(landmarks) {
@@ -337,8 +306,7 @@ function drawLandmarks(landmarks) {
     overlay.height = video.videoHeight;
 
     ctx.clearRect(
-        0,
-        0,
+        0, 0,
         overlay.width,
         overlay.height
     );
@@ -349,12 +317,9 @@ function drawLandmarks(landmarks) {
             "MediaPipe: 사람 인식 중...";
 
         return;
-
     }
 
-    // 관절 연결선 그리기
     ctx.lineWidth = 4;
-
     ctx.strokeStyle = "#00ff88";
 
     connections.forEach(([start, end]) => {
@@ -363,6 +328,7 @@ function drawLandmarks(landmarks) {
         const b = landmarks[end];
 
         if (
+            !a || !b ||
             a.visibility < 0.5 ||
             b.visibility < 0.5
         ) {
@@ -382,14 +348,11 @@ function drawLandmarks(landmarks) {
         );
 
         ctx.stroke();
-
     });
 
-
-    // 관절 점 그리기
     landmarks.forEach((point) => {
 
-        if (point.visibility < 0.5) {
+        if (!point || point.visibility < 0.5) {
             return;
         }
 
@@ -398,24 +361,14 @@ function drawLandmarks(landmarks) {
 
         ctx.beginPath();
 
-        ctx.arc(
-            x,
-            y,
-            5,
-            0,
-            Math.PI * 2
-        );
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
 
         ctx.fillStyle = "#ff3333";
-
         ctx.fill();
-
     });
-
 
     coordinatesBox.textContent =
         "MediaPipe: 관절 33개 좌표 수신 중";
-
 }
 
 
@@ -431,11 +384,9 @@ async function startCamera() {
             !navigator.mediaDevices ||
             !navigator.mediaDevices.getUserMedia
         ) {
-
             throw new Error(
                 "HTTPS 카메라 권한을 확인해 주세요."
             );
-
         }
 
         showStatus("전면 카메라 연결 중...");
@@ -444,25 +395,19 @@ async function startCamera() {
             await navigator.mediaDevices.getUserMedia({
 
                 video: {
-
                     facingMode: {
                         exact: "user"
                     },
-
                     width: {
                         ideal: 640
                     },
-
                     height: {
                         ideal: 480
                     }
-
                 },
 
                 audio: false
-
             });
-
 
         video.srcObject = cameraStream;
 
@@ -473,26 +418,23 @@ async function startCamera() {
             video.onerror = () => {
                 reject(new Error("카메라 영상 오류"));
             };
-
         });
 
         await video.play();
 
         if (!video.videoWidth || !video.videoHeight) {
-
-            throw new Error("카메라 영상이 준비되지 않았습니다.");
-
+            throw new Error(
+                "카메라 영상이 준비되지 않았습니다."
+            );
         }
 
         sending = true;
 
         startButton.disabled = true;
-
         stopButton.disabled = false;
 
         showStatus("카메라 연결 성공");
 
-        // 서버로 영상 전송
         timer = setInterval(sendFrame, 500);
 
     } catch (error) {
@@ -510,9 +452,7 @@ async function startCamera() {
             "\n" +
             error.message
         );
-
     }
-
 }
 
 
@@ -535,7 +475,6 @@ async function sendFrame() {
     try {
 
         captureCanvas.width = video.videoWidth;
-
         captureCanvas.height = video.videoHeight;
 
         captureCtx.drawImage(
@@ -553,13 +492,10 @@ async function sendFrame() {
                 "image/jpeg",
                 0.7
             );
-
         });
 
         if (!blob) {
-
             throw new Error("영상 변환 실패");
-
         }
 
         const response = await fetch(
@@ -576,11 +512,9 @@ async function sendFrame() {
         );
 
         if (!response.ok) {
-
             throw new Error(
                 "HTTP 오류: " + response.status
             );
-
         }
 
         const data = await response.json();
@@ -603,9 +537,7 @@ async function sendFrame() {
     } finally {
 
         busy = false;
-
     }
-
 }
 
 
@@ -615,11 +547,8 @@ async function sendFrame() {
 
 function updateStatus(data) {
 
-    // 관절 좌표 그리기
     drawLandmarks(data.landmarks);
 
-
-    // 몸통 기울기
     angleBox.textContent =
         "몸통 기울기: " +
         (
@@ -629,18 +558,17 @@ function updateStatus(data) {
             : "--"
         );
 
-
-    // 아두이노 연결 상태
     arduinoBox.textContent =
         data.arduino_connected
         ? "Arduino: 연결됨"
         : "Arduino: 연결되지 않음";
 
-
-    // 낙상 상태
     if (data.state === "ALARM") {
 
-        showStatus("낙상 감지! 경보 발생", "alarm");
+        showStatus(
+            "낙상 감지! 경보 발생",
+            "alarm"
+        );
 
         resetButton.disabled = false;
 
@@ -649,9 +577,7 @@ function updateStatus(data) {
         showStatus("정상 감지 중");
 
         resetButton.disabled = true;
-
     }
-
 }
 
 
@@ -666,7 +592,6 @@ async function resetAlarm() {
         const response = await fetch(
             SERVER_URL + "/command",
             {
-
                 method: "POST",
 
                 headers: {
@@ -676,24 +601,19 @@ async function resetAlarm() {
                 body: JSON.stringify({
                     command: "RESET"
                 })
-
             }
         );
 
         if (!response.ok) {
-
             throw new Error("경보 해제 실패");
-
         }
 
         const data = await response.json();
 
         if (!data.arduino_sent) {
-
             throw new Error(
                 "Arduino에 RESET 명령을 전달하지 못했습니다."
             );
-
         }
 
         showStatus("경보 해제 완료");
@@ -705,9 +625,7 @@ async function resetAlarm() {
         alert(
             "경보 해제 오류: " + error.message
         );
-
     }
-
 }
 
 
@@ -722,9 +640,7 @@ function stopCamera() {
     if (timer !== null) {
 
         clearInterval(timer);
-
         timer = null;
-
     }
 
     if (cameraStream !== null) {
@@ -734,22 +650,18 @@ function stopCamera() {
         });
 
         cameraStream = null;
-
     }
 
     video.srcObject = null;
 
     ctx.clearRect(
-        0,
-        0,
+        0, 0,
         overlay.width,
         overlay.height
     );
 
     startButton.disabled = false;
-
     stopButton.disabled = true;
-
 }
 
 
@@ -775,7 +687,6 @@ stopButton.addEventListener(
 
         coordinatesBox.textContent =
             "MediaPipe: 종료";
-
     }
 );
 
@@ -793,3 +704,4 @@ window.addEventListener(
 
 </body>
 </html>
+```
