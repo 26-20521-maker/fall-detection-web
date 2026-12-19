@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -435,7 +435,8 @@ async function startCamera() {
 
         showStatus("카메라 연결 성공");
 
-        timer = setInterval(sendFrame, 500);
+        // 영상 전송 간격: 200ms
+        timer = setInterval(sendFrame, 200);
 
     } catch (error) {
 
@@ -704,4 +705,3 @@ window.addEventListener(
 
 </body>
 </html>
-```
