@@ -399,10 +399,10 @@ async function startCamera() {
                         exact: "user"
                     },
                     width: {
-                        ideal: 640
+                        ideal: 480
                     },
                     height: {
-                        ideal: 480
+                        ideal: 360
                     }
                 },
 
@@ -475,8 +475,9 @@ async function sendFrame() {
 
     try {
 
-        captureCanvas.width = video.videoWidth;
-        captureCanvas.height = video.videoHeight;
+        // 서버 전송 영상 크기 축소
+        captureCanvas.width = 480;
+        captureCanvas.height = 360;
 
         captureCtx.drawImage(
             video,
